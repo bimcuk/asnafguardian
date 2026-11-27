@@ -1,0 +1,10 @@
+# Jangan push file berisi password plaintext
+supabase_seed_users.sql
+
+# Local / build / environment
+.env
+.env.*
+.vercel
+node_modules/
+.DS_Store
+Thumbs.db
