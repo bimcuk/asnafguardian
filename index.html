@@ -464,15 +464,9 @@
 .btn-primary{box-shadow:0 2px 8px rgba(37,148,24,0.25)!important;transition:all .2s ease;}
 .btn-primary:hover{box-shadow:0 4px 16px rgba(37,148,24,0.35)!important;transform:translateY(-1px);}
 
-/* Collapsible horizontal arrow filter drawer */
-.filter-drawer{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
-.filter-toggle-btn{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:var(--radius-sm);border:1.5px solid var(--primary);background:var(--primary-lighter);color:var(--primary-dark);font-size:.8rem;font-weight:600;cursor:pointer;font-family:inherit;transition:all .2s;white-space:nowrap;}
-.filter-toggle-btn:hover{background:var(--primary-light);}
-.filter-toggle-btn .arrow-ic{display:inline-flex;transition:transform .25s ease;}
-.filter-drawer.open .filter-toggle-btn .arrow-ic{transform:rotate(180deg);}
-.filter-drawer-items{display:none;align-items:center;gap:6px;flex-wrap:wrap;animation:fadeSlideRight .2s ease;}
-.filter-drawer.open .filter-drawer-items{display:flex;}
-@keyframes fadeSlideRight{from{opacity:0;transform:translateX(-8px);}to{opacity:1;transform:translateX(0);}}
+/* Filter dropdown select */
+.filter-select{padding:7px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:.82rem;font-weight:500;font-family:inherit;background:var(--card);color:var(--text);cursor:pointer;min-width:170px;}
+.filter-select:focus{outline:none;border-color:var(--primary);}
 
 </style>
 </head>
@@ -1712,31 +1706,21 @@ function loadSurveysList(){
   var fetchRole=currentUser.role==='superadmin'?'admin1':currentUser.role;
   google.script.run.withSuccessHandler(function(sv){allSurveys=sv||[];hideLoading();renderSurveyStageFilter();renderSurveysList();}).withFailureHandler(function(e){hideLoading();document.getElementById('surveysList').innerHTML='<div class="card" style="color:var(--danger);">Gagal memuat: '+String(e)+'</div>';}).getSurveys(currentUser.username,fetchRole,currentUser.token);
 }
-var slFilterOpen=false;
-function toggleSlFilterDrawer(){slFilterOpen=!slFilterOpen;renderSurveyStageFilter();}
-function getSlFilterLabel(){
-  if(slFilterStage==='all')return 'Semua';
-  if(slFilterStage==='selesai')return 'Selesai';
-  if(slFilterStage==='ditolak')return 'Ditolak';
-  return getStageShort(parseInt(slFilterStage,10));
-}
 function renderSurveyStageFilter(){
   var el=document.getElementById('surveyStageFilter');
   var hasDraft=allSurveys.some(function(s){return(parseInt(s.workflowStage,10)||2)===1;});
-  var html='<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px;">';
-  html+='<div class="filter-drawer'+(slFilterOpen?' open':'')+'">';
-  html+='<button class="filter-toggle-btn" onclick="toggleSlFilterDrawer()"><span>Filter: '+esc(getSlFilterLabel())+'</span><span class="arrow-ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></span></button>';
-  html+='<div class="filter-drawer-items">';
-  html+='<button class="btn btn-sm'+(slFilterStage==='all'?' btn-primary':' btn-outline')+'" onclick="slFilterStage=\'all\';renderSurveysList();renderSurveyStageFilter()">Semua</button>';
+  var html='<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px;">';
+  html+='<select class="filter-select" onchange="slFilterStage=this.value;renderSurveysList()">';
+  html+='<option value="all"'+(slFilterStage==='all'?' selected':'')+'>Semua Tahap</option>';
   for(var i=0;i<WF_STAGES.length;i++){var s=WF_STAGES[i];
     if(s.id===1&&!hasDraft) continue;
-    var isActive=slFilterStage===''+s.id;
-    html+='<button class="btn btn-sm'+(isActive?' btn-primary':' btn-outline')+'"'+(s.role===currentUser.role?' style="border-color:var(--primary);'+(isActive?'':'background:var(--primary-lighter);color:var(--primary-dark);')+'"':'')+' onclick="slFilterStage=\''+s.id+'\';renderSurveysList();renderSurveyStageFilter()">'+esc(s.short)+'</button>';
+    var isMy=s.role===currentUser.role?' ★':'';
+    html+='<option value="'+s.id+'"'+(slFilterStage===''+s.id?' selected':'')+'>'+esc(s.short)+isMy+'</option>';
   }
-  html+='<button class="btn btn-sm'+(slFilterStage==='selesai'?' btn-primary':' btn-outline')+'" onclick="slFilterStage=\'selesai\';renderSurveysList();renderSurveyStageFilter()">\u2705 Selesai</button>';
-  html+='<button class="btn btn-sm'+(slFilterStage==='ditolak'?' btn-primary':' btn-outline')+'" onclick="slFilterStage=\'ditolak\';renderSurveysList();renderSurveyStageFilter()">\u274c Ditolak</button>';
-  html+='</div></div>';
-  html+='<div>'+buildMYFilter(allSurveys,slFilterM,slFilterY,'slFilter')+'</div>';
+  html+='<option value="selesai"'+(slFilterStage==='selesai'?' selected':'')+'>\u2705 Selesai</option>';
+  html+='<option value="ditolak"'+(slFilterStage==='ditolak'?' selected':'')+'>\u274c Ditolak</option>';
+  html+='</select>';
+  html+=buildMYFilter(allSurveys,slFilterM,slFilterY,'slFilter');
   html+='</div>';
   el.innerHTML=html;
 }
@@ -2268,8 +2252,7 @@ function showExcelResultModal(title,url,fileName,folderDate){
 // ============================================================
 // ARSIP DOKUMEN EXCEL (Foldering berdasarkan tanggal generate)
 // ============================================================
-var allGeneratedDocs=[],docsFilterType='all',docsFilterOpen=false;
-function toggleDocsFilterDrawer(){docsFilterOpen=!docsFilterOpen;renderGeneratedDocs();}
+var allGeneratedDocs=[],docsFilterType='all';
 function loadGeneratedDocs(){
   showLoading();
   google.script.run.withSuccessHandler(function(list){
@@ -2281,15 +2264,14 @@ function loadGeneratedDocs(){
 function renderGeneratedDocs(){
   var tb=document.getElementById('docsToolbar'),el=document.getElementById('docsList');
   if(!tb||!el)return;
-  var activeLbl=docsFilterType==='all'?'Semua':(docsFilterType==='SK'?'Lampiran SK':docsFilterType);
-  var th='<div class="filter-drawer'+(docsFilterOpen?' open':'')+'">';
-  th+='<button class="filter-toggle-btn" onclick="toggleDocsFilterDrawer()"><span>Filter: '+esc(activeLbl)+'</span><span class="arrow-ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></span></button>';
-  th+='<div class="filter-drawer-items">';
-  ['all','DPP','SK','SPB'].forEach(function(t){
-    var lbl=t==='all'?'Semua':(t==='SK'?'Lampiran SK':t);
-    th+='<button class="btn btn-sm'+(docsFilterType===t?' btn-primary':' btn-outline')+'" onclick="docsFilterType=\''+t+'\';renderGeneratedDocs()">'+lbl+'</button>';
-  });
-  th+='</div></div><div style="display:flex;gap:8px;flex-wrap:wrap;">';
+  var th='<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">';
+  th+='<select class="filter-select" onchange="docsFilterType=this.value;renderGeneratedDocs()">';
+  th+='<option value="all"'+(docsFilterType==='all'?' selected':'')+'>Semua Dokumen</option>';
+  th+='<option value="DPP"'+(docsFilterType==='DPP'?' selected':'')+'>DPP</option>';
+  th+='<option value="SK"'+(docsFilterType==='SK'?' selected':'')+'>Lampiran SK</option>';
+  th+='<option value="SPB"'+(docsFilterType==='SPB'?' selected':'')+'>SPB</option>';
+  th+='</select>';
+  th+='</div><div style="display:flex;gap:8px;flex-wrap:wrap;">';
   th+='<button class="btn btn-sm btn-outline" onclick="loadGeneratedDocs()">\ud83d\udd04 Refresh</button></div>';
   tb.innerHTML=th;
 
